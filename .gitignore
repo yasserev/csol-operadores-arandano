@@ -7,6 +7,9 @@ out/
 build/
 dist/
 
+# CLI de Vercel
+.vercel/
+
 # Variables de entorno (credenciales de BD)
 .env
 .env.*
