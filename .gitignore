@@ -1,0 +1,28 @@
+# Dependencias
+node_modules/
+
+# Build de Next.js
+.next/
+out/
+build/
+dist/
+
+# Variables de entorno (credenciales de BD)
+.env
+.env.*
+!.env.example
+
+# Sesiones/metadata local de OpenCode
+ses_*.json
+
+# Logs y temporales
+npm-debug.log*
+yarn-error.log*
+*.log
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+
+# Archivos de editor
+.vscode/
+.idea/
