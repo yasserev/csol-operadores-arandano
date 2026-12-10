@@ -83,24 +83,26 @@ function MasterTable({ tab }) {
       {err && <div className="msg err">{err}</div>}
       {tab === 'formatos' && <div className="muted" style={{ marginTop: 6 }}>Ej.: «125 g», «150 g», «170 g»…</div>}
       <div className="card" style={{ marginTop: 10 }}>
-        <table>
-          <thead>
-            <tr>
-              {def.parent && <th>{def.pLabel}</th>}
-              {def.cols.map((c) => <th key={c.k}>{c.l}</th>)}
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id}>
-                {def.parent && <td>{parentCode(r[def.key])}</td>}
-                {def.cols.map((c) => <td key={c.k}>{r[c.k]}</td>)}
-                <td><button className="btn-danger" style={{ padding: '4px 10px' }} onClick={() => remove(r.id)}>✕</button></td>
+        <div style={{ overflowX: 'auto' }}>
+          <table>
+            <thead>
+              <tr>
+                {def.parent && <th>{def.pLabel}</th>}
+                {def.cols.map((c) => <th key={c.k}>{c.l}</th>)}
+                <th />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  {def.parent && <td>{parentCode(r[def.key])}</td>}
+                  {def.cols.map((c) => <td key={c.k}>{r[c.k]}</td>)}
+                  <td><button className="btn-danger" style={{ padding: '4px 10px' }} onClick={() => remove(r.id)}>✕</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         {rows.length === 0 && <div className="muted" style={{ padding: 10 }}>Sin registros.</div>}
       </div>
     </div>
@@ -190,39 +192,41 @@ function Usuarios() {
       )}
       <h2>Usuarios registrados</h2>
       <div className="card">
-        <table>
-          <thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Estado</th><th /></tr></thead>
-          <tbody>
-            {rows.map((u) => (
-              <tr key={u.id}>
-                <td>{u.username}</td><td>{u.full_name}</td>
-                <td>
-                  <select style={{ minWidth: 130, padding: '4px 8px', fontSize: '.78rem' }} value={u.role}
-                    onChange={(e) => cambiarRol(u.id, e.target.value)}>
-                    <option value="operador">Operador</option>
-                    <option value="admin">Administrador</option>
-                  </select>
-                </td>
-                <td>
-                  {u.active ? <span className="tag ok">Activo</span> : <span className="tag bad">Inactivo</span>}
-                  {u.must_change_password && <span className="tag" style={{ background: 'rgba(217,119,6,.14)', color: '#b45309' }} title="Debe cambiar la clave al ingresar">Clave temporal</span>}
-                </td>
-                <td style={{ whiteSpace: 'nowrap' }}>
-                  <button className="btn-outline" style={{ padding: '4px 8px', fontSize: '.75rem' }}
-                    onClick={async () => { try { await api('/api/users', { method: 'PUT', body: { id: u.id, active: !u.active } }); load(); } catch (ex) { setErr(ex.message); } }}>
-                    {u.active ? 'Desactivar' : 'Activar'}
-                  </button>
-                  <button className="btn-outline" style={{ padding: '4px 8px', fontSize: '.75rem', marginLeft: 6 }}
-                    disabled={busyId === u.id || !u.active}
-                    title={u.active ? 'Genera una clave nueva y obliga a cambiarla al ingresar' : 'Active el usuario para poder resetear su clave'}
-                    onClick={() => resetearClave(u)}>
-                    {busyId === u.id ? 'Generando…' : 'Resetear clave'}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div style={{ overflowX: 'auto' }}>
+          <table>
+            <thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Estado</th><th /></tr></thead>
+            <tbody>
+              {rows.map((u) => (
+                <tr key={u.id}>
+                  <td>{u.username}</td><td>{u.full_name}</td>
+                  <td>
+                    <select style={{ minWidth: 130, padding: '4px 8px', fontSize: '.78rem' }} value={u.role}
+                      onChange={(e) => cambiarRol(u.id, e.target.value)}>
+                      <option value="operador">Operador</option>
+                      <option value="admin">Administrador</option>
+                    </select>
+                  </td>
+                  <td>
+                    {u.active ? <span className="tag ok">Activo</span> : <span className="tag bad">Inactivo</span>}
+                    {u.must_change_password && <span className="tag" style={{ background: 'rgba(217,119,6,.14)', color: '#b45309' }} title="Debe cambiar la clave al ingresar">Clave temporal</span>}
+                  </td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    <button className="btn-outline" style={{ padding: '4px 8px', fontSize: '.75rem' }}
+                      onClick={async () => { try { await api('/api/users', { method: 'PUT', body: { id: u.id, active: !u.active } }); load(); } catch (ex) { setErr(ex.message); } }}>
+                      {u.active ? 'Desactivar' : 'Activar'}
+                    </button>
+                    <button className="btn-outline" style={{ padding: '4px 8px', fontSize: '.75rem', marginLeft: 6 }}
+                      disabled={busyId === u.id || !u.active}
+                      title={u.active ? 'Genera una clave nueva y obliga a cambiarla al ingresar' : 'Active el usuario para poder resetear su clave'}
+                      onClick={() => resetearClave(u)}>
+                      {busyId === u.id ? 'Generando…' : 'Resetear clave'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );
