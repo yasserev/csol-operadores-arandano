@@ -1,113 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { api } from '../../lib/client';
-
-const SIMPLE = {
-  lineas: { url: 'lineas', cols: [{ k: 'codigo', l: 'Código', r: true }, { k: 'nombre', l: 'Nombre' }] },
-  formatos: { url: 'formatos', cols: [{ k: 'nombre', l: 'Nombre', r: true }] },
-  controladores: { url: 'controladores', cols: [{ k: 'nombre', l: 'Nombre', r: true }] },
-};
-const SUB = {
-  pesometros: { url: 'pesometros', parent: 'lineas', key: 'linea_id', pLabel: 'Línea', cols: [{ k: 'codigo', l: 'Pesómetro', r: true }] },
-};
-
-function MasterTable({ tab }) {
-  const def = SIMPLE[tab] || SUB[tab];
-  const [rows, setRows] = useState([]);
-  const [parents, setParents] = useState([]);
-  const [parent, setParent] = useState('');
-  const [form, setForm] = useState({});
-  const [err, setErr] = useState('');
-
-  useEffect(() => { setForm({}); setParent(''); setRows([]); load(); }, [tab]);
-  const load = async () => {
-    setErr('');
-    try {
-      setRows(await api('/api/masters/' + def.url));
-      if (def.parent) setParents(await api('/api/masters/' + def.parent));
-    } catch (e) { setErr(e.message); }
-  };
-
-  const create = async (e) => {
-    e.preventDefault(); setErr('');
-    try {
-      const body = { ...form };
-      if (def.key) {
-        if (!parent) throw new Error('Seleccione ' + def.pLabel.toLowerCase() + ' primero');
-        body[def.key] = parent;
-      }
-      await api('/api/masters/' + def.url, { method: 'POST', body });
-      setForm({}); load();
-    } catch (ex) { setErr(ex.message); }
-  };
-  const remove = async (id) => {
-    if (!confirm('¿Desactivar el registro?')) return;
-    try { await api('/api/masters/' + def.url + '?id=' + id, { method: 'DELETE' }); load(); }
-    catch (ex) { setErr(ex.message); }
-  };
-  const parentCode = (id) => {
-    const p = parents.find((x) => x.id === id);
-    if (!p) return id;
-    return def.url === 'pesometros' ? 'Línea ' + p.codigo : p.nombre;
-  };
-
-  return (
-    <div>
-      {SUB[tab] && (
-        <>
-          <label>{def.pLabel}</label>
-          <select value={parent} onChange={(e) => setParent(e.target.value)} style={{ maxWidth: 320 }}>
-            <option value="">— seleccione —</option>
-            {parents.map((p) => (
-              <option key={p.id} value={p.id}>{tab === 'pesometros' ? p.codigo : p.nombre}</option>
-            ))}
-          </select>
-        </>
-      )}
-      <form onSubmit={create} className="row" style={{ marginTop: def.parent ? 8 : 0 }}>
-        {def.cols.map((c) => (
-          <div key={c.k}>
-            <label>{c.l}</label>
-            <input
-              type={c.n ? 'number' : 'text'}
-              step={c.n ? '0.01' : undefined}
-              value={form[c.k] || ''}
-              onChange={(e) => setForm({ ...form, [c.k]: e.target.value })}
-              required={c.r} />
-          </div>
-        ))}
-        <div style={{ flex: 'none', alignSelf: 'flex-end' }}>
-          <button>Agregar</button>
-        </div>
-      </form>
-      {err && <div className="msg err">{err}</div>}
-      {tab === 'formatos' && <div className="muted" style={{ marginTop: 6 }}>Ej.: «125 g», «150 g», «170 g»…</div>}
-      <div className="card" style={{ marginTop: 10 }}>
-        <div style={{ overflowX: 'auto' }}>
-          <table>
-            <thead>
-              <tr>
-                {def.parent && <th>{def.pLabel}</th>}
-                {def.cols.map((c) => <th key={c.k}>{c.l}</th>)}
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  {def.parent && <td>{parentCode(r[def.key])}</td>}
-                  {def.cols.map((c) => <td key={c.k}>{r[c.k]}</td>)}
-                  <td><button className="btn-danger" style={{ padding: '4px 10px' }} onClick={() => remove(r.id)}>✕</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {rows.length === 0 && <div className="muted" style={{ padding: 10 }}>Sin registros.</div>}
-      </div>
-    </div>
-  );
-}
+import Sheets from '../../components/sheets';
 
 function Usuarios() {
   const [rows, setRows] = useState([]);
@@ -233,19 +127,16 @@ function Usuarios() {
 }
 
 export default function Admin() {
-  const [tab, setTab] = useState('usuarios');
+  const [tab, setTab] = useState('datos');
   const item = (t, label) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{label}</button>;
   return (
     <div>
       <h1>Administración</h1>
       <div className="tabs">
+        {item('datos', 'Datos')}
         {item('usuarios', 'Usuarios')}
-        {item('lineas', 'Líneas')}
-        {item('pesometros', 'Pesómetros')}
-        {item('formatos', 'Formatos')}
-        {item('controladores', 'Controladores')}
       </div>
-      {tab === 'usuarios' ? <Usuarios /> : <MasterTable tab={tab} key={tab} />}
+      {tab === 'usuarios' ? <Usuarios /> : <Sheets />}
     </div>
   );
 }

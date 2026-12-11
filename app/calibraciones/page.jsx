@@ -111,6 +111,7 @@ export default function Operador() {
     const offSync = onSync((d) => {
       if (typeof d.pending === 'number') setPending(d.pending);
       if (d.error) setSyncErr(d.error);
+      if (!d.processed) return;
       if (timer.id) clearTimeout(timer.id);
       timer.id = setTimeout(() => { reloadAfterSync(); }, 500);
     });
@@ -122,7 +123,7 @@ export default function Operador() {
     if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', onMsg);
     // reintento periódico por si el evento "online" no se dispara
     const iv = setInterval(() => { if (navigator.onLine) syncNow().catch(() => {}); }, 60000);
-    if (navigator.onLine) { syncNow().then(() => reloadAfterSync()).catch(() => {}); }
+    if (navigator.onLine) { syncNow().catch(() => {}); }
     return () => {
       offSync();
       if (timer.id) clearTimeout(timer.id);

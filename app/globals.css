@@ -113,6 +113,34 @@ th{color:var(--muted);font-weight:500;font-size:.78rem;text-transform:uppercase}
   .doc-page:last-child{page-break-after:auto}
 }
 
+/* ---- Editor de datos tipo Excel ---- */
+.sheet-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 12px}
+.sheet-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.sheet-toolbar .sheet-search{max-width:260px}
+.sheet-toolbar .sheet-filter{max-width:260px}
+.sheet-check{display:inline-flex;gap:6px;align-items:center;margin:0;font-size:.85rem;color:var(--muted);white-space:nowrap}
+.sheet-check input{width:auto}
+.sheet-wrap{overflow:auto;max-height:66vh;border:1px solid var(--line);border-radius:12px;background:#fff}
+table.sheet{width:100%;border-collapse:separate;border-spacing:0;font-size:.88rem;min-width:560px}
+table.sheet th{position:sticky;top:0;z-index:2;background:var(--card2);padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.sheet th.idx{width:44px}
+table.sheet td{padding:0;border-bottom:1px solid var(--line);border-right:1px solid #edf1f6;vertical-align:middle;background:#fff}
+table.sheet td.idx{padding:0 8px;color:var(--muted);font-size:.75rem;text-align:center;background:var(--card2);position:sticky;left:0;z-index:1}
+table.sheet tr:hover td{background:#fafbfd}
+table.sheet tr.dirty td{background:#fffbea}
+table.sheet tr.dirty td.idx{background:#fdf3d3}
+table.sheet tr.del td{opacity:.55}
+table.sheet tr.del .cell{text-decoration:line-through}
+table.sheet tr.err td{background:var(--red-soft)}
+table.sheet .cell{width:100%;min-width:0;border:0;border-radius:0;padding:9px 10px;background:transparent;font-size:.88rem}
+table.sheet .cell:focus{outline:2px solid var(--blue);outline-offset:-2px;background:#fff}
+table.sheet .cell-select{width:100%;border:0;border-radius:0;padding:9px 8px;background:transparent;font-size:.85rem}
+table.sheet .cell-select:focus{outline:2px solid var(--blue);outline-offset:-2px}
+table.sheet .sheet-btn{padding:4px 8px;font-size:.8rem;line-height:1}
+.sheet-active{display:inline-flex;gap:5px;align-items:center;margin:0 10px;white-space:nowrap;font-size:.78rem;color:var(--muted)}
+.sheet-active input{width:auto}
+.sheet-help{margin-top:8px;line-height:1.5}
+
 /* ---- Flujo del operador (wizard) ---- */
 .wz{max-width:880px;margin:0 auto}
 .wz-head{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
@@ -178,6 +206,10 @@ th{color:var(--muted);font-weight:500;font-size:.78rem;text-transform:uppercase}
   .cell-in{min-height:0}
   table{font-size:.82rem}
   th,td{padding:6px 4px}
+  .sheet-toolbar .sheet-search,.sheet-toolbar .sheet-filter{max-width:none;flex:1 1 140px}
+  .sheet-toolbar>button{flex:1 1 auto}
+  table.sheet{min-width:520px}
+  .sheet-wrap{max-height:none}
 }
 @media (max-width: 420px){
   .kpis{grid-template-columns:1fr}

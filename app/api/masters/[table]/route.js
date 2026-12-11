@@ -22,12 +22,13 @@ export const GET = withApi(async (req, ctx) => {
   const user = await getSessionUser(req);
   requireRole(user);
   const def = defFor(ctx);
-  let sql = `SELECT * FROM ${def.t} WHERE active=TRUE`;
   const qsp = params(req);
+  const all = qsp.get('all') === '1';
+  let sql = `SELECT * FROM ${def.t}` + (all ? '' : ' WHERE active=TRUE');
   const qp = [];
   if (def.filter && qsp.get(def.filter)) {
     qp.push(qsp.get(def.filter));
-    sql += ` AND ${def.filter}=$1`;
+    sql += `${all ? ' WHERE' : ' AND'} ${def.filter}=$1`;
   }
   sql += ' ORDER BY id';
   const { rows } = await q(sql, qp);
@@ -43,11 +44,16 @@ export const POST = withApi(async (req, ctx) => {
     throw { status: 400, message: 'Datos incompletos' };
   const cols = [...def.cols, 'created_by'];
   const vals = [...def.cols.map((c) => body[c]), user.username];
-  const { rows } = await q(
-    `INSERT INTO ${def.t} (${cols.join(',')}) VALUES (${vals.map((_, i) => '$' + (i + 1)).join(',')}) RETURNING *`,
-    vals
-  );
-  return NextResponse.json(rows[0]);
+  try {
+    const { rows } = await q(
+      `INSERT INTO ${def.t} (${cols.join(',')}) VALUES (${vals.map((_, i) => '$' + (i + 1)).join(',')}) RETURNING *`,
+      vals
+    );
+    return NextResponse.json(rows[0]);
+  } catch (e) {
+    if (e.code === '23505') throw { status: 400, message: 'Ya existe un registro con ese valor' };
+    throw e;
+  }
 });
 
 export const PUT = withApi(async (req, ctx) => {
@@ -57,14 +63,21 @@ export const PUT = withApi(async (req, ctx) => {
   const body = await req.json();
   const qsp = params(req);
   const id = qsp.get('id');
-  const setCols = def.cols.filter((c) => body[c] !== undefined);
+  if (body.active !== undefined && typeof body.active !== 'boolean')
+    throw { status: 400, message: 'Estado inválido' };
+  const setCols = [...def.cols, 'active'].filter((c) => body[c] !== undefined);
   if (!setCols.length) throw { status: 400, message: 'Nada que actualizar' };
-  const { rows } = await q(
-    `UPDATE ${def.t} SET ${setCols.map((c, i) => `${c}=$${i + 1}`).join(',')} WHERE id=$${setCols.length + 1} RETURNING *`,
-    [...setCols.map((c) => body[c]), id]
-  );
-  if (!rows[0]) throw { status: 404, message: 'No existe' };
-  return NextResponse.json(rows[0]);
+  try {
+    const { rows } = await q(
+      `UPDATE ${def.t} SET ${setCols.map((c, i) => `${c}=$${i + 1}`).join(',')} WHERE id=$${setCols.length + 1} RETURNING *`,
+      [...setCols.map((c) => body[c]), id]
+    );
+    if (!rows[0]) throw { status: 404, message: 'No existe' };
+    return NextResponse.json(rows[0]);
+  } catch (e) {
+    if (e.code === '23505') throw { status: 400, message: 'Ya existe un registro con ese valor' };
+    throw e;
+  }
 });
 
 export const DELETE = withApi(async (req, ctx) => {
