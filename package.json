@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "migrate": "node migrate.js"
+    "migrate": "node migrate.js",
+    "exportar": "node exportar-excel.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

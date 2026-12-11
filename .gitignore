@@ -10,6 +10,9 @@ dist/
 # CLI de Vercel
 .vercel/
 
+# Exportaciones locales a Excel
+exports/
+
 # Variables de entorno (credenciales de BD)
 .env
 .env.*
