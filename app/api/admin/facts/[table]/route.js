@@ -22,8 +22,8 @@ const DEFS = {
            FROM programas p
            JOIN lineas l ON l.id=p.linea_id
            JOIN formatos f ON f.id=p.formato_id
-           ORDER BY p.fecha DESC, p.turno, l.codigo
-           LIMIT 500`,
+           WHERE 1=1 {WHERE}
+           ORDER BY p.fecha DESC, p.turno, l.codigo`,
     options: async () => ({
       lineas: (await q('SELECT id, codigo, nombre FROM lineas ORDER BY codigo')).rows,
       formatos: (await q('SELECT id, nombre FROM formatos ORDER BY nombre')).rows,
@@ -42,8 +42,8 @@ const DEFS = {
            JOIN lineas l ON l.id=p.linea_id
            JOIN formatos f ON f.id=p.formato_id
            LEFT JOIN controladores ctl ON ctl.id=c.controlador_id
-           ORDER BY p.fecha DESC, p.turno, l.codigo
-           LIMIT 500`,
+           WHERE 1=1 {WHERE}
+           ORDER BY p.fecha DESC, p.turno, l.codigo`,
     options: async () => ({
       programas: (await q(`SELECT p.id, p.linea_id, ${PROG_LABEL} AS label
                            FROM programas p JOIN lineas l ON l.id=p.linea_id JOIN formatos f ON f.id=p.formato_id
@@ -66,8 +66,8 @@ const DEFS = {
            JOIN lineas l ON l.id=p.linea_id
            JOIN formatos f ON f.id=p.formato_id
            JOIN pesometros pm ON pm.id=c.pesometro_id
-           ORDER BY p.fecha DESC, p.turno, l.codigo, pm.codigo, c.id
-           LIMIT 500`,
+           WHERE 1=1 {WHERE}
+           ORDER BY p.fecha DESC, p.turno, l.codigo, pm.codigo, c.id`,
     options: async () => ({
       calibraciones: (await q(`SELECT cal.id, cal.programa_id, p.linea_id, ${PROG_LABEL} AS label
                                FROM calibraciones cal
@@ -92,8 +92,8 @@ const DEFS = {
            JOIN lineas l ON l.id=p.linea_id
            JOIN formatos f ON f.id=p.formato_id
            JOIN pesometros pm ON pm.id=c.pesometro_id
-           ORDER BY p.fecha DESC, p.turno, l.codigo, pm.codigo
-           LIMIT 500`,
+           WHERE 1=1 {WHERE}
+           ORDER BY p.fecha DESC, p.turno, l.codigo, pm.codigo`,
     options: async () => ({
       configs: (await q(`SELECT c.id, c.calibracion_id, c.tipo, pm.codigo AS pesometro, ${PROG_LABEL} AS programa
                          FROM config_pesometro c
@@ -183,9 +183,21 @@ export const GET = withApi(async (req, ctx) => {
   const user = await getSessionUser(req);
   requireRole(user, ['admin']);
   const def = defFor(ctx);
-  const { rows } = await q(def.list);
+  const qsp = params(req);
+  const desde = (qsp.get('desde') || '').slice(0, 10);
+  const hasta = (qsp.get('hasta') || '').slice(0, 10);
+  if (desde && hasta && desde > hasta)
+    throw { status: 400, message: 'La fecha "desde" no puede ser mayor que la "hasta"' };
+  const vals = [];
+  const cond = [];
+  if (desde) { vals.push(desde); cond.push(`p.fecha >= $${vals.length}`); }
+  if (hasta) { vals.push(hasta); cond.push(`p.fecha <= $${vals.length}`); }
+  const hasRange = !!(desde || hasta);
+  let sql = def.list.replace('{WHERE}', cond.length ? ' AND ' + cond.join(' AND ') : '');
+  sql += ` LIMIT ${hasRange ? 10000 : 500}`;
+  const { rows } = await q(sql, vals);
   const options = def.options ? await def.options() : {};
-  return NextResponse.json({ rows, options });
+  return NextResponse.json({ rows, options, desde, hasta, limited: !hasRange, capped: rows.length >= (hasRange ? 10000 : 500) });
 });
 
 export const POST = withApi(async (req, ctx) => {

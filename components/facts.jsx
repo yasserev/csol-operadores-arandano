@@ -1,5 +1,6 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { api } from '../lib/client';
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -125,47 +126,116 @@ function optLabel(col, value, options) {
 }
 
 function cellText(row, col, options) {
-  if (col.type === 'select') return optLabel(col, row[col.k], options);
-  if (col.type === 'bool') return row[col.k] ? 'sí' : 'no';
-  return String(col.get ? col.get(row) : row[col.k] ?? '');
+  if (col.type === 'select') return String(optLabel(col, row[col.k], options) ?? '');
+  if (col.type === 'bool') return row[col.k] ? 'Sí' : 'No';
+  return String((col.get ? col.get(row) : row[col.k]) ?? '');
 }
 
-function snapshot(def, row, options) {
+function snapshot(def, row) {
   const o = Object.fromEntries(def.fields.map((f) => [f, String(row[f] ?? '')]));
   if (def.valores) o.valores = JSON.stringify((row.valores || []).map((v) => (v == null ? '' : String(v))));
   return JSON.stringify(o);
+}
+
+function FilterMenu({ col, rows, options, current, anchor, onApply, onClose }) {
+  const values = useMemo(() => {
+    const s = new Set();
+    for (const r of rows) s.add(cellText(r, col, options));
+    return [...s].sort((a, b) => a.localeCompare(b, 'es', { numeric: true, sensitivity: 'base' }));
+  }, [rows, col, options]);
+  const [sel, setSel] = useState(() => (current?.type === 'values' ? new Set(current.values) : new Set(values)));
+  const [q, setQ] = useState('');
+
+  useEffect(() => {
+    const h = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [onClose]);
+
+  const shown = values.filter((v) => v.toLowerCase().includes(q.trim().toLowerCase()));
+  const allChecked = values.length > 0 && values.every((v) => sel.has(v));
+  const toggle = (v) => setSel((prev) => {
+    const n = new Set(prev);
+    if (n.has(v)) n.delete(v); else n.add(v);
+    return n;
+  });
+
+  if (typeof document === 'undefined') return null;
+  const top = Math.min(anchor.bottom + 4, (window.innerHeight || 800) - 380);
+  const left = Math.max(8, Math.min(anchor.left, (window.innerWidth || 1200) - 296));
+
+  return createPortal(
+    <>
+      <div className="filter-overlay" onClick={onClose} />
+      <div className="filter-menu" style={{ top, left }} onClick={(e) => e.stopPropagation()}>
+        <div className="filter-head">
+          <b>{col.l}</b>
+          <button type="button" onClick={onClose} aria-label="Cerrar">✕</button>
+        </div>
+        <input className="filter-search" placeholder="Buscar valor…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+        <label className="filter-all">
+          <input type="checkbox" checked={allChecked}
+            onChange={(e) => setSel(e.target.checked ? new Set(values) : new Set())} />
+          (Seleccionar todo)
+        </label>
+        <div className="filter-list">
+          {shown.map((v) => (
+            <label key={v} className="filter-item">
+              <input type="checkbox" checked={sel.has(v)} onChange={() => toggle(v)} />
+              <span title={v}>{v === '' ? '(vacío)' : v}</span>
+            </label>
+          ))}
+          {shown.length === 0 && <div className="muted" style={{ padding: 6 }}>Sin valores</div>}
+        </div>
+        <div className="filter-actions">
+          <button type="button" className="btn-outline" onClick={() => onApply(null)}>Limpiar</button>
+          <button type="button" onClick={() => onApply(allChecked ? null : [...sel])}>Aplicar</button>
+        </div>
+      </div>
+    </>,
+    document.body
+  );
 }
 
 function FactGrid({ table, onDirty }) {
   const def = DEFS[table];
   const [rows, setRows] = useState([]);
   const [options, setOptions] = useState({});
+  const [dates, setDates] = useState({ desde: '', hasta: '' });
+  const [applied, setApplied] = useState({ desde: '', hasta: '' });
+  const [meta, setMeta] = useState({ limited: true, capped: false, desde: '', hasta: '' });
+  const [colFilters, setColFilters] = useState({});
+  const [openFilter, setOpenFilter] = useState(null); // { col, rect }
   const [filter, setFilter] = useState('');
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
   const [busy, setBusy] = useState(false);
   const [rowErr, setRowErr] = useState({});
   const [focusReq, setFocusReq] = useState(null);
-  const [editCell, setEditCell] = useState(null); // select abierto (celda)
+  const [editCell, setEditCell] = useState(null);
   const seq = useRef(0);
   const orig = useRef(new Map());
 
   const load = useCallback(async () => {
     setErr('');
     try {
-      const data = await api('/api/admin/facts/' + table);
+      const qs = new URLSearchParams();
+      if (applied.desde) qs.set('desde', applied.desde);
+      if (applied.hasta) qs.set('hasta', applied.hasta);
+      const data = await api(`/api/admin/facts/${table}${qs.toString() ? '?' + qs.toString() : ''}`);
       setRows(data.rows || []);
       setOptions(data.options || {});
-      orig.current = new Map((data.rows || []).map((r) => [keyOf(r), snapshot(def, r, data.options || {})]));
+      setMeta({ limited: data.limited, capped: data.capped, desde: data.desde, hasta: data.hasta });
+      orig.current = new Map((data.rows || []).map((r) => [keyOf(r), snapshot(def, r)]));
       setRowErr({});
     } catch (e) { setErr(e.message); }
-  }, [table, def]);
+  }, [table, def, applied]);
 
   useEffect(() => { load(); }, [load]);
 
   const isDirty = (r) => {
     if (r._new || r._deleted) return true;
-    return snapshot(def, r, options) !== orig.current.get(keyOf(r));
+    return snapshot(def, r) !== orig.current.get(keyOf(r));
   };
   const dirtyRows = rows.filter(isDirty);
 
@@ -177,11 +247,17 @@ function FactGrid({ table, onDirty }) {
     return () => window.removeEventListener('beforeunload', h);
   }, [dirtyRows.length]);
 
-  const visible = rows.filter((r) => {
+  const filtered = rows.filter((r) => {
+    for (const [k, f] of Object.entries(colFilters)) {
+      const col = def.cols.find((c) => c.k === k);
+      if (!col || f.type !== 'values') continue;
+      if (!f.values.includes(cellText(r, col, options))) return false;
+    }
     const q = filter.trim().toLowerCase();
-    if (!q) return true;
-    return def.cols.some((c) => cellText(r, c, options).toLowerCase().includes(q));
+    return !q || def.cols.some((c) => cellText(r, c, options).toLowerCase().includes(q));
   });
+
+  const activeFilters = Object.keys(colFilters).length;
 
   const setCell = (rk, col, v) => {
     setRows((rs) => rs.map((r) => {
@@ -194,8 +270,7 @@ function FactGrid({ table, onDirty }) {
 
   const mkNew = () => {
     seq.current += 1;
-    const r = { id: 'new-' + seq.current, _new: true, ...def.defaults(options) };
-    return r;
+    return { id: 'new-' + seq.current, _new: true, ...def.defaults(options) };
   };
 
   const addRow = (focusCol) => {
@@ -281,12 +356,12 @@ function FactGrid({ table, onDirty }) {
         } else if (r._new) {
           const row = await api(`/api/admin/facts/${table}`, { method: 'POST', body: def.toBody(r) });
           setRows((rs) => rs.map((x) => (keyOf(x) === rk ? { ...r, id: row.id, _new: false } : x)));
-          orig.current.set(String(row.id), snapshot(def, { ...r, id: row.id, _new: false }, options));
+          orig.current.set(String(row.id), snapshot(def, { ...r, id: row.id, _new: false }));
           saved++;
         } else if (isDirty(r)) {
           await api(`/api/admin/facts/${table}?id=${r.id}`, { method: 'PUT', body: def.toBody(r) });
           setRows((rs) => rs.map((x) => (keyOf(x) === rk ? { ...r, _new: false } : x)));
-          orig.current.set(rk, snapshot(def, r, options));
+          orig.current.set(rk, snapshot(def, r));
           saved++;
         }
       } catch (e) {
@@ -303,19 +378,100 @@ function FactGrid({ table, onDirty }) {
     setBusy(false);
   };
 
+  const buscar = () => {
+    if (dates.desde && dates.hasta && dates.desde > dates.hasta) {
+      setErr('La fecha "desde" no puede ser mayor que la "hasta".');
+      return;
+    }
+    setErr(''); setOk('');
+    setColFilters({});
+    setApplied({ ...dates });
+  };
+
+  const verUltimos = () => {
+    setDates({ desde: '', hasta: '' });
+    setColFilters({});
+    setApplied({ desde: '', hasta: '', _t: Date.now() });
+  };
+
   const discard = () => { setOk(''); setErr(''); load(); };
+
+  const applyFilter = (k, values) => {
+    setColFilters((f) => {
+      const n = { ...f };
+      if (values == null) delete n[k];
+      else n[k] = { type: 'values', values };
+      return n;
+    });
+    setOpenFilter(null);
+  };
+
+  const exportExcel = async () => {
+    if (!filtered.length) { setErr('No hay filas para exportar.'); return; }
+    const header = [...def.cols.map((c) => c.l), 'Registró'];
+    const data = filtered.filter((r) => !r._deleted).map((r) => {
+      const o = {};
+      for (const c of def.cols) {
+        const v = c.get ? c.get(r) : r[c.k];
+        if (c.type === 'bool') o[c.l] = v ? 'Sí' : 'No';
+        else if (c.type === 'select') o[c.l] = optLabel(c, v, options) ?? '';
+        else o[c.l] = v ?? '';
+      }
+      o['Registró'] = r.created_by || '';
+      return o;
+    });
+    try {
+      const XLSX = await import('xlsx');
+      const ws = XLSX.utils.json_to_sheet(data, { header });
+      ws['!cols'] = header.map((h, i) => ({ wch: i === header.length - 1 ? 16 : Math.min(34, Math.max(12, h.length + 4)) }));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, def.label.slice(0, 31));
+      const rango = `${applied.desde || 'todos'}_${applied.hasta || 'todos'}`;
+      XLSX.writeFile(wb, `${def.label.replace(/\s+/g, '_')}_${rango}.xlsx`);
+      setOk(`Excel descargado (${data.length} fila(s)) ✓`);
+    } catch (e) {
+      setErr('No se pudo generar el Excel: ' + e.message);
+    }
+  };
 
   return (
     <div>
+      <div className="sheet-toolbar sheet-dates">
+        <label className="sheet-inline">
+          <span>Desde</span>
+          <input type="date" value={dates.desde} onChange={(e) => setDates({ ...dates, desde: e.target.value })}
+            onKeyDown={(e) => { if (e.key === 'Enter') buscar(); }} />
+        </label>
+        <label className="sheet-inline">
+          <span>Hasta</span>
+          <input type="date" value={dates.hasta} onChange={(e) => setDates({ ...dates, hasta: e.target.value })}
+            onKeyDown={(e) => { if (e.key === 'Enter') buscar(); }} />
+        </label>
+        <button type="button" onClick={buscar} disabled={busy}>Buscar</button>
+        <button type="button" className="btn-outline" onClick={verUltimos} disabled={busy}>Últimos 500</button>
+        <span style={{ flex: 1, minWidth: 0 }} />
+        <button type="button" className="btn-ok" onClick={exportExcel} disabled={busy || !filtered.length}>⬇ Excel</button>
+      </div>
+
       <div className="sheet-toolbar">
-        <input className="sheet-search" placeholder="Buscar…" value={filter} onChange={(e) => setFilter(e.target.value)} />
-        <span className="muted" style={{ fontSize: '.78rem' }}>{visible.length} fila(s)</span>
+        <input className="sheet-search" placeholder="Buscar en la tabla…" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <span className="muted" style={{ fontSize: '.78rem' }}>{filtered.length} de {rows.length} fila(s)</span>
+        {activeFilters > 0 && (
+          <button type="button" className="btn-outline" onClick={() => setColFilters({})}>Limpiar filtros ({activeFilters})</button>
+        )}
         <span style={{ flex: 1, minWidth: 0 }} />
         <button type="button" className="btn-outline" onClick={() => addRow()} disabled={busy}>＋ Agregar fila</button>
         <button type="button" className="btn-outline" onClick={discard} disabled={busy || dirtyRows.length === 0}>Descartar</button>
         <button type="button" onClick={save} disabled={busy || dirtyRows.length === 0}>
           {busy ? 'Guardando…' : dirtyRows.length ? `Guardar (${dirtyRows.length})` : 'Guardar'}
         </button>
+      </div>
+
+      <div className="muted" style={{ fontSize: '.75rem', margin: '-2px 0 10px' }}>
+        {meta.limited
+          ? 'Sin rango de fechas se muestran los últimos 500 registros. Use Desde/Hasta para consultar la base de datos por ese rango.'
+          : `Rango ${meta.desde || 'inicio'} → ${meta.hasta || 'hoy'} · ${rows.length} registro(s)${meta.capped ? ' (límite 10 000, acote el rango)' : ''}.`}
+        {' '}El Excel descarga lo que ve (búsqueda y filtros aplicados).
       </div>
 
       {err && <div className="msg err">{err}</div>}
@@ -326,13 +482,22 @@ function FactGrid({ table, onDirty }) {
           <thead>
             <tr>
               <th className="idx">#</th>
-              {def.cols.map((c) => <th key={c.k} style={{ minWidth: c.w || 120 }}>{c.l}</th>)}
+              {def.cols.map((c) => (
+                <th key={c.k} style={{ minWidth: c.w || 120 }}>
+                  <span className="th-wrap">
+                    <span>{c.l}</span>
+                    <button type="button" className={'th-filter' + (colFilters[c.k] ? ' on' : '')}
+                      onClick={(e) => setOpenFilter({ col: c, rect: e.currentTarget.getBoundingClientRect() })}
+                      title={`Filtrar ${c.l}`}>▾</button>
+                  </span>
+                </th>
+              ))}
               <th style={{ minWidth: 100 }}>Registró</th>
               <th style={{ width: 54 }} />
             </tr>
           </thead>
           <tbody>
-            {visible.map((r, i) => {
+            {filtered.map((r, i) => {
               const rk = keyOf(r);
               const dirty = isDirty(r);
               const bad = rowErr[rk];
@@ -404,17 +569,30 @@ function FactGrid({ table, onDirty }) {
                 </tr>
               );
             })}
-            {visible.length === 0 && (
-              <tr><td colSpan={def.cols.length + 3} className="muted" style={{ padding: 16 }}>Sin registros.</td></tr>
+            {filtered.length === 0 && (
+              <tr><td colSpan={def.cols.length + 3} className="muted" style={{ padding: 16 }}>Sin registros con los filtros aplicados.</td></tr>
             )}
           </tbody>
         </table>
       </div>
 
       <p className="muted sheet-help">
-        Edite las celdas y pulse <b>Guardar</b>. <b>Enter</b> baja a la siguiente fila. Se muestran hasta 500 registros por tabla (los más recientes).
+        Edite las celdas y pulse <b>Guardar</b>. <b>Enter</b> baja a la siguiente fila. Use <b>▾</b> en cada columna para filtrar como en Excel.
         Eliminar un programa borra en cascada su calibración, configuraciones y muestreos.
       </p>
+
+      {openFilter && (
+        <FilterMenu
+          key={openFilter.col.k}
+          col={openFilter.col}
+          rows={rows}
+          options={options}
+          current={colFilters[openFilter.col.k]}
+          anchor={openFilter.rect}
+          onApply={(v) => applyFilter(openFilter.col.k, v)}
+          onClose={() => setOpenFilter(null)}
+        />
+      )}
     </div>
   );
 }
