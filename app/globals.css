@@ -136,6 +136,9 @@ table.sheet .cell{width:100%;min-width:0;border:0;border-radius:0;padding:9px 10
 table.sheet .cell:focus{outline:2px solid var(--blue);outline-offset:-2px;background:#fff}
 table.sheet .cell-select{width:100%;border:0;border-radius:0;padding:9px 8px;background:transparent;font-size:.85rem}
 table.sheet .cell-select:focus{outline:2px solid var(--blue);outline-offset:-2px}
+table.sheet .cell-select-btn{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:0;padding:9px 10px;color:var(--txt);font-weight:400;font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.sheet .cell-select-btn:hover{background:var(--card2)}
+table.sheet .cell-select-btn:focus{outline:2px solid var(--blue);outline-offset:-2px}
 table.sheet .sheet-btn{padding:4px 8px;font-size:.8rem;line-height:1}
 .sheet-active{display:inline-flex;gap:5px;align-items:center;margin:0 10px;white-space:nowrap;font-size:.78rem;color:var(--muted)}
 .sheet-active input{width:auto}
