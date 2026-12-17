@@ -37,10 +37,10 @@ export default function Nav() {
 
   if (!user) return null;
   const roleLinks = {
-    operador: ['/calibraciones', 'Calibrado'],
-    admin: ['/administracion', 'Administración'],
+    operador: [['/calibraciones', 'Calibrado'], ['/consulta', 'Consulta']],
+    admin: [['/administracion', 'Administración'], ['/consulta', 'Consulta']],
   };
-  const links = roleLinks[user.role] ? [roleLinks[user.role]] : [];
+  const links = roleLinks[user.role] ? [...roleLinks[user.role]] : [];
   if (user.role === 'admin') {
     links.unshift(['/reportes', 'Dashboard']);
   }

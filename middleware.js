@@ -3,12 +3,17 @@
 import { NextResponse } from 'next/server';
 
 export const config = {
-  matcher: ['/administracion/:path*', '/calibraciones/:path*', '/reportes/:path*', '/cambiar-clave'],
+  matcher: ['/administracion/:path*', '/calibraciones/:path*', '/consulta/:path*', '/reportes/:path*', '/cambiar-clave'],
 };
 
 const HOME = { admin: '/administracion', operador: '/calibraciones' };
 // módulo → roles permitidos
-const ACCESS = { administracion: ['admin'], calibraciones: ['operador', 'admin'], reportes: ['admin'] };
+const ACCESS = {
+  administracion: ['admin'],
+  calibraciones: ['operador', 'admin'],
+  consulta: ['operador', 'admin'],
+  reportes: ['admin'],
+};
 
 function b64urlDecode(s) {
   const b64 = s.replace(/-/g, '+').replace(/_/g, '/');
